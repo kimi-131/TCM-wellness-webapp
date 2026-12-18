@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCM Wellness Survey</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; padding-top: 2rem; padding-bottom: 2rem; }
+        .question-card { margin-bottom: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: 0.3s; }
+        .question-card:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .form-check-inline { margin-right: 1.5rem; }
+        .modal-content { border-radius: 15px; border: none; }
+        .modal-header { background-color: #0d6efd; color: white; border-radius: 15px 15px 0 0; }
+        .suggestion-card { transition: 0.3s; }
+        .suggestion-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.1) !important; }
+    </style>
+</head>
+<body>
+
+<div class="container" style="max-width: 1000px;">
+    
+    <!-- 问卷部分 -->
+    <div id="surveySection">
+        <h2 class="text-center mb-4">TCM Body Constitution Assessment</h2>
+        <p class="text-center text-muted">Please rate how often you experienced the following in the past 3 months (1 = Never, 5 = Always).</p>
+
+        <form id="surveyForm">
+            <div id="questionsContainer">
+                <!-- JS 动态插入 18 道题 -->
+            </div>
+
+            <div class="text-center mt-4 mb-5">
+                <button type="submit" class="btn btn-primary btn-lg px-5">Submit Assessment</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 建议跳转页 (默认隐藏) -->
+    <div id="suggestionSection" class="d-none">
+        <div class="text-center mb-5">
+            <h2 class="text-success fw-bold">Your Wellness Plan</h2>
+            <p class="text-muted fs-5">Based on your <strong id="showConstitutionTitle" class="text-dark"></strong></p>
+        </div>
+        
+        <!-- 注意这里一定要有 row -->
+        <div class="row" id="suggestionList">
+            <!-- 建议由 JS 动态插入 -->
+        </div>
+        
+        <div class="alert alert-warning mt-4" role="alert">
+            <strong>Disclaimer:</strong> This is general wellness information, not medical advice. Consult a registered TCM practitioner for diagnosis or treatment.
+        </div>
+        
+        <div class="text-center">
+            <button class="btn btn-outline-secondary" onclick="location.reload()">Take Test Again</button>
+        </div>
+    </div>
+</div>
+
+<!-- 结果弹窗 (Modal) -->
+<div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Assessment Complete!</h5>
+            </div>
+            <div class="modal-body text-center py-4">
+                <h5 class="mb-3">Your Primary Constitution is:</h5>
+                <h2 class="text-primary mb-0 fw-bold" id="modalConstitutionText"></h2>
+            </div>
+            <div class="modal-footer justify-content-center border-0 pb-4">
+                <button type="button" class="btn btn-success px-4" id="viewSuggestionsBtn">View Wellness Suggestions</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // 18 道题的数据结构
+    const questions = [
+        { id: "q1", text: "I feel fatigued or lack energy.", type: "qi" },
+        { id: "q2", text: "My voice is weak and I sweat easily after mild activity.", type: "qi" },
+        { id: "q3", text: "I have cold hands and feet and I am sensitive to cold weather.", type: "yang" },
+        { id: "q4", text: "My stomach feels uncomfortable when I eat cold food.", type: "yang" },
+        { id: "q5", text: "I experience hot sensations in my palms and soles or feel thirsty often.", type: "yin" },
+        { id: "q6", text: "I have difficulty falling asleep or sweat during sleep.", type: "yin" },
+        { id: "q7", text: "I feel heaviness in my body and my abdomen feels bloated.", type: "phlegm" },
+        { id: "q8", text: "My tongue feels sticky or has a thick coating.", type: "phlegm" },
+        { id: "q9", text: "My face is oily or prone to acne and I have a bitter taste in my mouth.", type: "damp" },
+        { id: "q10", text: "My stool feels sticky and difficult to pass.", type: "damp" },
+        { id: "q11", text: "I bruise easily or have fixed sharp pains in my body.", type: "blood" },
+        { id: "q12", text: "My complexion is dull or I have dark circles around my eyes.", type: "blood" },
+        { id: "q13", text: "I often feel depressed or sigh for no reason.", type: "depress" },
+        { id: "q14", text: "I feel nervous or anxious easily.", type: "depress" },
+        { id: "q15", text: "I catch colds easily or have allergies like hay fever.", type: "special" },
+        { id: "q16", text: "My skin is easily irritated or develops hives.", type: "special" },
+        { id: "q17", text: "I generally sleep well and wake up refreshed.", type: "balanced" },
+        { id: "q18", text: "I have a good appetite and regular bowel movements.", type: "balanced" }
+    ];
+
+    // 动态渲染题目
+    const container = document.getElementById('questionsContainer');
+    questions.forEach((q, index) => {
+        let radios = "";
+        for(let i=1; i<=5; i++) {
+            radios += `
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="${q.id}" value="${i}" ${i===1?'required':''}>
+                    <label class="form-check-label">${i}</label>
+                </div>
+            `;
+        }
+        container.innerHTML += `
+            <div class="card question-card">
+                <div class="card-body">
+                    <h6>${index + 1}. ${q.text}</h6>
+                    ${radios}
+                </div>
+            </div>
+        `;
+    });
+
+    let currentConstitution = "";
+
+    document.getElementById('surveyForm').addEventListener('submit', function(event) {
+        event.preventDefault(); 
+        
+        let scores = { qi: 0, yang: 0, yin: 0, phlegm: 0, damp: 0, blood: 0, depress: 0, special: 0, balanced: 0 };
+
+        questions.forEach(q => {
+            const val = parseInt(document.querySelector(`input[name="${q.id}"]:checked`).value);
+            scores[q.type] += val;
+        });
+
+        let maxType = "balanced";
+        let maxScore = scores.balanced; 
+
+        const types = ['qi', 'yang', 'yin', 'phlegm', 'damp', 'blood', 'depress', 'special'];
+        types.forEach(type => {
+            if (scores[type] > maxScore) {
+                maxScore = scores[type];
+                maxType = type;
+            }
+        });
+
+        // 將這裡的體質名稱改為繁體字
+        const typeNames = {
+            qi: "Qi-deficiency (氣虛質)", yang: "Yang-deficiency (陽虛質)", yin: "Yin-deficiency (陰虛質)",
+            phlegm: "Phlegm-dampness (痰濕質)", damp: "Damp-heat (濕熱質)", blood: "Blood-stasis (血瘀質)",
+            depress: "Qi-depression (氣鬱質)", special: "Special diathesis (特稟質)", balanced: "Balanced (平和質)"
+        };
+
+        currentConstitution = typeNames[maxType];
+
+        document.getElementById('modalConstitutionText').innerText = currentConstitution;
+        const resultModal = new bootstrap.Modal(document.getElementById('resultModal'));
+        resultModal.show();
+    });
+
+    document.getElementById('viewSuggestionsBtn').addEventListener('click', function() {
+        const resultModal = bootstrap.Modal.getInstance(document.getElementById('resultModal'));
+        resultModal.hide();
+
+        document.getElementById('surveySection').classList.add('d-none');
+        document.getElementById('suggestionSection').classList.remove('d-none');
+        document.getElementById('showConstitutionTitle').innerText = currentConstitution;
+
+        renderSuggestions(currentConstitution);
+    });
+
+    function renderSuggestions(constitution) {
+        const suggestionsDB = {
+            // 這裡的 key 要跟上面的 typeNames 保持一致（繁體）
+            "Qi-deficiency (氣虛質)": [
+                { 
+                    img: "images/st36.jpeg", // 替換成你找好的圖
+                    text: "Gently massage the Zusanli (ST36) point below your knee for 3 minutes." 
+                },
+                { 
+                    img: "images/porridge.jpeg", // 替換成你找好的圖
+                    text: "Eat a warm breakfast, such as millet porridge, to support energy." 
+                },
+                { 
+                    img: "images/walk.jpeg", // 替換成你找好的圖
+                    text: "Avoid intense, exhausting workouts. Try gentle walking or stretching." 
+                }
+            ],
+            // 其他體質暫時用佔位圖，以免報錯
+            "Yang-deficiency (陽虛質)": [{ img: "images/st36.jpeg", text: "Soak your feet in warm water." }],
+            "Yin-deficiency (陰虛質)": [{ img: "images/porridge.jpeg", text: "Drink plenty of room temperature water." }],
+            "Qi-depression (氣鬱質)": [{ img: "images/walk.jpeg", text: "Take a 15-minute walk outdoors." }],
+            "Balanced (平和質)": [{ img: "images/porridge.jpeg", text: "Maintain your balanced lifestyle." }]
+        };
+
+        const listContainer = document.getElementById('suggestionList');
+        listContainer.innerHTML = "";
+        
+        const items = suggestionsDB[constitution] || suggestionsDB["Qi-deficiency (氣虛質)"];
+        
+        items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = "col-md-4 mb-4"; 
+            div.innerHTML = `
+                <div class="card h-100 shadow-sm border-0 suggestion-card">
+                    <!-- 圖片顯示不出來時，會自動顯示備用圖 -->
+                    <img src="${item.img}" class="card-img-top" style="height: 180px; object-fit: cover;" alt="suggestion" onerror="this.src='https://placehold.co/400x200?text=Image'">
+                    <div class="card-body d-flex align-items-center">
+                        <p class="card-text text-center w-100 mb-0 fs-5">${item.text}</p>
+                    </div>
+                </div>
+            `;
+            listContainer.appendChild(div);
+        });
+    }
+</script>
+
+</body>
+</html>
